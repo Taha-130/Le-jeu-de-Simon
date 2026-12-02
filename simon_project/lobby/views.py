@@ -14,16 +14,6 @@ def index(request):
     return render(request, "home.html", {"user": request.user})
 
 @login_required
-def join_game(request):
-    if request.method == "POST":
-        code = request.POST.get("code", "").strip().upper()
-        if Game.objects.filter(code=code).exists():
-            return redirect("lobby:room", code=code)
-        else:
-            return render(request, "lobby/join_game.html", {"error": "This room does not exist.", "user": request.user})
-    return render(request, "lobby/join_game.html", {"user": request.user})
-
-@login_required
 def join(request, code):
     game = get_object_or_404(Game, code=code)
     if request.method == "POST":

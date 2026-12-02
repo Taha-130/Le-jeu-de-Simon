@@ -46,6 +46,11 @@ def get_state(code):
     if game.launched and players:
         current = players[game.curr_player].user.username
 
+    remaining_seconds = None
+    if game.launched and not winner and game.step_start_time is not None:
+        elapsed = (timezone.now() - game.step_start_time).total_seconds()
+        remaining_seconds = max(0, int(game.turn_duration - elapsed))
+
     return {
         "launched": game.launched,
         "current": current,
@@ -60,6 +65,7 @@ def get_state(code):
             }
             for p in players
         ],
+        "remaining_seconds": remaining_seconds,
     }
 
 
@@ -94,6 +100,7 @@ def play_color(code, user, color):
         game = Game.objects.select_for_update().get(code=code)
         players = list(game.players.order_by("order"))
         alive_players = [p for p in players if not p.eliminated]
+        turn_changed = False
 
         if not game.launched:
             return "The game has not started yet.", None
@@ -118,19 +125,22 @@ def play_color(code, user, color):
             game.curr_player = next_player(players, game.curr_player)
             game.turn_id += 1
             game.step_start_time = timezone.now()
+            turn_changed = True
             
         elif color == game.sequence[game.curr_step]:
             game.curr_step += 1
         else:
             wrong_color = True
+            turn_changed = True
             eliminate(game, players, game.curr_player)
-
+            
         game.save()
 
         return None, {
             "color": color,
             "player": user.username,
             "wrong": wrong_color,
+            "turn_changed": turn_changed,
         }
 
 

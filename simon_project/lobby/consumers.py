@@ -1,8 +1,10 @@
 import json
+from asgiref.sync import sync_to_async
 from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncWebsocketConsumer
 from . import game_logic
 from .models import Player
+from .tasks import schedule_turn_timer
 
 
 class SimonConsumer(AsyncWebsocketConsumer):
@@ -46,6 +48,12 @@ class SimonConsumer(AsyncWebsocketConsumer):
             "player": pseudo,
         })
 
+        timer = await database_sync_to_async(game_logic.get_turn_timer)(self.code)
+        if timer:
+            turn_id, duration = timer
+            await sync_to_async(schedule_turn_timer)(self.code, turn_id, duration)
+
+
     async def play_color(self, color):
         error, resultat = await database_sync_to_async(game_logic.play_color)(
             self.code, self.scope["user"], color
@@ -62,6 +70,13 @@ class SimonConsumer(AsyncWebsocketConsumer):
             "type": "state_update",
             "state": etat,
         })
+
+        if not (etat and etat["winner"]) and resultat["turn_changed"]:
+            timer = await database_sync_to_async(game_logic.get_turn_timer)(self.code)
+            if timer:
+                turn_id, duration = timer
+                await sync_to_async(schedule_turn_timer)(self.code, turn_id, duration)
+        
 
     # --- info sent to browsers ---
     async def send_players(self):

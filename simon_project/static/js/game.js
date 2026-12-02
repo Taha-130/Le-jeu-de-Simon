@@ -15,6 +15,9 @@ const notes = {
     green: 1046,
 };
 
+const timerDisplay = document.getElementById("timer");
+let timerInterval = null;
+
 setTimeout(function () {
     loading.classList.add("d-none");
 }, 3000);
@@ -45,6 +48,23 @@ colorButtons.forEach(function (bouton) {
         socket.send(JSON.stringify({ type: "color", color: bouton.dataset.color }));
     });
 });
+
+function startSimpleTimer(remainingSeconds) {
+    clearInterval(timerInterval);
+    if (remainingSeconds === null || remainingSeconds === undefined) {
+        timerDisplay.textContent = "";
+        return;
+    }
+
+    let left = remainingSeconds;
+    timerDisplay.textContent = "Time left: " + left + "s";
+
+    timerInterval = setInterval(function () {
+        left = Math.max(0, left - 1);
+        timerDisplay.textContent = "Time left: " + left + "s";
+        if (left === 0) clearInterval(timerInterval);
+    }, 1000);
+}
 
 function displayState(data) {
     playersDiv.innerHTML = "";
@@ -80,6 +100,8 @@ function displayState(data) {
     } else {
         info.textContent = "It's " + data.current + "'s turn to play.";
     }
+
+    startSimpleTimer(data.winner ? null : data.remaining_seconds);
 }
 
 window.addEventListener("pointerdown", function unlockAudio() {
