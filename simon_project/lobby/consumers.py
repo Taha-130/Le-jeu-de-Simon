@@ -16,7 +16,7 @@ class SimonConsumer(AsyncWebsocketConsumer):
         await self.channel_layer.group_add(self.group_name, self.channel_name)
         await self.accept()
         await self.send_players()
-        await self.envoyer_etat()
+        await self.send_state()
 
     async def disconnect(self, close_code):
         await self.channel_layer.group_discard(self.group_name, self.channel_name)
@@ -50,8 +50,8 @@ class SimonConsumer(AsyncWebsocketConsumer):
 
         timer = await database_sync_to_async(game_logic.get_turn_timer)(self.code)
         if timer:
-            turn_id, duration = timer
-            await sync_to_async(schedule_turn_timer)(self.code, turn_id, duration)
+            turn_id, ends_at = timer
+            await sync_to_async(schedule_turn_timer)(self.code, turn_id, ends_at)
 
 
     async def play_color(self, color):
@@ -65,17 +65,17 @@ class SimonConsumer(AsyncWebsocketConsumer):
         resultat["type"] = "color_played"
         await self.channel_layer.group_send(self.group_name, resultat)
 
-        etat = await database_sync_to_async(game_logic.get_state)(self.code)
+        state = await database_sync_to_async(game_logic.get_state)(self.code)
         await self.channel_layer.group_send(self.group_name, {
             "type": "state_update",
-            "state": etat,
+            "state": state,
         })
 
-        if not (etat and etat["winner"]) and resultat["turn_changed"]:
+        if not (state and state["winner"]) and resultat["turn_changed"]:
             timer = await database_sync_to_async(game_logic.get_turn_timer)(self.code)
             if timer:
-                turn_id, duration = timer
-                await sync_to_async(schedule_turn_timer)(self.code, turn_id, duration)
+                turn_id, ends_at = timer
+                await sync_to_async(schedule_turn_timer)(self.code, turn_id, ends_at)
         
 
     # --- info sent to browsers ---
@@ -86,10 +86,10 @@ class SimonConsumer(AsyncWebsocketConsumer):
             "players": players,
         })
 
-    async def envoyer_etat(self):
-        etat = await database_sync_to_async(game_logic.get_state)(self.code)
-        if etat:
-            await self.send(text_data=json.dumps({"type": "state", **etat}))
+    async def send_state(self):
+        state = await database_sync_to_async(game_logic.get_state)(self.code)
+        if state:
+            await self.send(text_data=json.dumps({"type": "state", **state}))
 
     async def players_update(self, event):
         await self.send(text_data=json.dumps({
@@ -109,6 +109,12 @@ class SimonConsumer(AsyncWebsocketConsumer):
             "color": event["color"],
             "player": event["player"],
             "wrong": event["wrong"],
+        }))
+
+    async def turn_timeout(self, event):
+        await self.send(text_data=json.dumps({
+            "type": "turn_timeout",
+            "player": event["player"],
         }))
 
     async def state_update(self, event):

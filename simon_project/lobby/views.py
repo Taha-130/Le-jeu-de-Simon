@@ -6,7 +6,7 @@ from . import game_logic
 from .models import Game, Player
 from django.contrib.auth import get_user_model
 from .utils import generate_unique_code, get_public_games
-
+from .tasks import schedule_turn_timer
 
 TURN_DURATIONS = [10, 15, 20, 25, 30, 45, 60]
 
@@ -50,18 +50,23 @@ def play(request, code):
 def leave(request, code):
     game = get_object_or_404(Game, code=code)
     if request.method == "POST":
-        game_logic.leave_game(code, request.user)
+        turn_changed = game_logic.leave_game(code, request.user)
+        if turn_changed:    # new player timer to start
+            timer = game_logic.get_turn_timer(code)
+            if timer:
+                turn_id, ends_at = timer
+                schedule_turn_timer(code, turn_id, ends_at)
 
         layer = get_channel_layer()
-        etat = game_logic.get_state(code)
-        players = [p["name"] for p in etat["players"]]
+        state = game_logic.get_state(code)
+        players = [p["name"] for p in state["players"]]
         async_to_sync(layer.group_send)("game_" + code, {
             "type": "players_update",
             "players": players,
         })
         async_to_sync(layer.group_send)("game_" + code, {
             "type": "state_update",
-            "state": etat,
+            "state": state,
         })
     return redirect("lobby:index")
 
