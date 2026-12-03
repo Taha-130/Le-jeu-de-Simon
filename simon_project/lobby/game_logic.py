@@ -4,7 +4,7 @@ from .models import Game
 from datetime import timedelta
 
 COLORS = ["red", "blue", "green", "yellow"]
-
+INTRO_DELAY_SECONDS = 3
 
 def next_player(players, current):
     n = len(players)
@@ -53,16 +53,27 @@ def get_state(code):
     if game.launched and players and not winner:
         current = players[game.curr_player].user.username
 
-    remaining_seconds = None
-    if game.launched and not winner and game.step_start_time is not None:
-        elapsed = (timezone.now() - game.step_start_time).total_seconds()
-        remaining_seconds = max(0, int(game.turn_duration - elapsed))
-
+    now = timezone.now()
+    starts_in_ms = 0
+    remaining_ms = None
+    if (game.launched) and (not winner) and (game.step_start_time is not None) and (game.turn_ends_at is not None):
+        #remaining time before end of loading screen
+        starts_in_ms = max(0, int((game.step_start_time - now).total_seconds() * 1000))
+        if starts_in_ms > 0:
+            #keeping time for the first player during the intro/loading
+            remaining_ms = game.turn_duration * 1000
+        else:
+            remaining_ms = max(0, int((game.turn_ends_at - now).total_seconds() * 1000))
+    
     return {
         "launched": game.launched,
         "current": current,
         "winner": winner,
         "length": len(game.sequence),
+        "step": game.curr_step,
+        "turn_duration": game.turn_duration,
+        "starts_in_ms": starts_in_ms,
+        "remaining_ms": remaining_ms,
         "players": [
             {
                 "name": p.user.username,
@@ -72,7 +83,6 @@ def get_state(code):
             }
             for p in players
         ],
-        "remaining_seconds": remaining_seconds,
     }
 
 
@@ -93,7 +103,7 @@ def start_game(code, user):
         game.curr_player = 0
         game.curr_step = 0
         game.turn_id += 1
-        game.step_start_time = timezone.now()
+        game.step_start_time = timezone.now() + timedelta(seconds=INTRO_DELAY_SECONDS)
         game.save()
 
         return None, players[0].user.username
