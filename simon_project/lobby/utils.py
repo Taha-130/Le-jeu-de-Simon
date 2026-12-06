@@ -1,13 +1,19 @@
-import secrets, string 
-from .models import Game, Player
+import secrets
+import string
+
 from django.db.models import Count, Prefetch
+
+from .models import Game, Player
 
 
 def generate_unique_code():
     while True:
-        code = ''.join(secrets.choice(string.ascii_uppercase + string.digits) for _ in range(6))
+        code = "".join(
+            secrets.choice(string.ascii_uppercase + string.digits) for _ in range(6)
+        )
         if not Game.objects.filter(code=code).exists():
             return code
+
 
 def get_public_games():
     """Public games that are not started, not full, not empty."""

@@ -2,7 +2,7 @@ from django.urls import path
 
 from . import views
 
-app_name = 'lobby'
+app_name = "lobby"
 
 urlpatterns = [
     path("", views.index, name="index"),
@@ -15,5 +15,4 @@ urlpatterns = [
     path("<str:code>/leave/", views.leave, name="leave"),
     path("<str:code>/play/", views.play, name="play"),
     path("<str:code>/play_again/", views.play_again, name="play_again"),
-
 ]
