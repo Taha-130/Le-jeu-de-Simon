@@ -1,5 +1,7 @@
 from django.contrib import admin
+
 from .models import Game, Player
+
 
 @admin.register(Game)
 class GameAdmin(admin.ModelAdmin):
@@ -11,11 +13,12 @@ class GameAdmin(admin.ModelAdmin):
         "turn_duration",
         "curr_player",
         "curr_step",
-        "created_at"
+        "created_at",
     )
     list_filter = ("is_public", "launched", "turn_duration", "created_at")
     search_fields = ("code", "winner__username")
     ordering = ("-created_at",)
+
 
 @admin.register(Player)
 class PlayerAdmin(admin.ModelAdmin):

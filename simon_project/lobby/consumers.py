@@ -1,7 +1,10 @@
 import json
-from asgiref.sync import sync_to_async
+
 from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncWebsocketConsumer
+
+from asgiref.sync import sync_to_async
+
 from . import game_logic
 from .models import Player
 from .tasks import schedule_turn_timer
@@ -43,16 +46,18 @@ class SimonConsumer(AsyncWebsocketConsumer):
             await self.send(text_data=json.dumps({"type": "error", "message": error}))
             return
 
-        await self.channel_layer.group_send(self.group_name, {
-            "type": "game_started",
-            "player": pseudo,
-        })
+        await self.channel_layer.group_send(
+            self.group_name,
+            {
+                "type": "game_started",
+                "player": pseudo,
+            },
+        )
 
         timer = await database_sync_to_async(game_logic.get_turn_timer)(self.code)
         if timer:
             turn_id, ends_at = timer
             await sync_to_async(schedule_turn_timer)(self.code, turn_id, ends_at)
-
 
     async def play_color(self, color):
         error, resultat = await database_sync_to_async(game_logic.play_color)(
@@ -66,25 +71,30 @@ class SimonConsumer(AsyncWebsocketConsumer):
         await self.channel_layer.group_send(self.group_name, resultat)
 
         state = await database_sync_to_async(game_logic.get_state)(self.code)
-        await self.channel_layer.group_send(self.group_name, {
-            "type": "state_update",
-            "state": state,
-        })
+        await self.channel_layer.group_send(
+            self.group_name,
+            {
+                "type": "state_update",
+                "state": state,
+            },
+        )
 
         if not (state and state["winner"]) and resultat["turn_changed"]:
             timer = await database_sync_to_async(game_logic.get_turn_timer)(self.code)
             if timer:
                 turn_id, ends_at = timer
                 await sync_to_async(schedule_turn_timer)(self.code, turn_id, ends_at)
-        
 
     # --- info sent to browsers ---
     async def send_players(self):
         players = await self.get_players()
-        await self.channel_layer.group_send(self.group_name, {
-            "type": "players_update",
-            "players": players,
-        })
+        await self.channel_layer.group_send(
+            self.group_name,
+            {
+                "type": "players_update",
+                "players": players,
+            },
+        )
 
     async def send_state(self):
         state = await database_sync_to_async(game_logic.get_state)(self.code)
@@ -92,40 +102,60 @@ class SimonConsumer(AsyncWebsocketConsumer):
             await self.send(text_data=json.dumps({"type": "state", **state}))
 
     async def players_update(self, event):
-        await self.send(text_data=json.dumps({
-            "type": "players_update",
-            "players": event["players"],
-        }))
+        await self.send(
+            text_data=json.dumps(
+                {
+                    "type": "players_update",
+                    "players": event["players"],
+                }
+            )
+        )
 
     async def game_started(self, event):
-        await self.send(text_data=json.dumps({
-            "type": "game_started",
-            "player": event["player"],
-        }))
+        await self.send(
+            text_data=json.dumps(
+                {
+                    "type": "game_started",
+                    "player": event["player"],
+                }
+            )
+        )
 
     async def color_played(self, event):
-        await self.send(text_data=json.dumps({
-            "type": "color_played",
-            "color": event["color"],
-            "player": event["player"],
-            "wrong": event["wrong"],
-        }))
+        await self.send(
+            text_data=json.dumps(
+                {
+                    "type": "color_played",
+                    "color": event["color"],
+                    "player": event["player"],
+                    "wrong": event["wrong"],
+                }
+            )
+        )
 
     async def turn_timeout(self, event):
-        await self.send(text_data=json.dumps({
-            "type": "turn_timeout",
-            "player": event["player"],
-        }))
+        await self.send(
+            text_data=json.dumps(
+                {
+                    "type": "turn_timeout",
+                    "player": event["player"],
+                }
+            )
+        )
 
     async def state_update(self, event):
         await self.send(text_data=json.dumps({"type": "state", **event["state"]}))
 
     async def new_game(self, event):
-        await self.send(text_data=json.dumps({
-            "type": "new_game",
-            "code": event["code"],
-        }))
-        
+        await self.send(
+            text_data=json.dumps(
+                {
+                    "type": "new_game",
+                    "code": event["code"],
+                }
+            )
+        )
+
     @database_sync_to_async
     def get_players(self):
         return list(

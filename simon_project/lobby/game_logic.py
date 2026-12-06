@@ -1,10 +1,13 @@
+from datetime import timedelta
+
 from django.db import transaction
 from django.utils import timezone
+
 from .models import Game
-from datetime import timedelta
 
 COLORS = ["red", "blue", "green", "yellow"]
 INTRO_DELAY_SECONDS = 3
+
 
 def next_player(players, current):
     n = len(players)
@@ -21,7 +24,7 @@ def eliminate(game, players, index):
 
     alive_players = [p for p in players if not p.eliminated]
     turn_changed = False
-    
+
     if len(alive_players) > 1 and game.curr_player == index:
         game.curr_player = next_player(players, index)
         game.curr_step = 0
@@ -32,10 +35,10 @@ def eliminate(game, players, index):
         # only one player left: the game is over, record the winner
         if len(alive_players) == 1 and game.winner is None:
             game.winner = alive_players[0].user
-        game.step_start_time = None     # erase/stop timer
+        game.step_start_time = None  # erase/stop timer
         turn_changed = True
 
-    return turn_changed     # new timer to start after if True
+    return turn_changed  # new timer to start after if True
 
 
 def get_state(code):
@@ -56,15 +59,20 @@ def get_state(code):
     now = timezone.now()
     starts_in_ms = 0
     remaining_ms = None
-    if (game.launched) and (not winner) and (game.step_start_time is not None) and (game.turn_ends_at is not None):
-        #remaining time before end of loading screen
+    if (
+        (game.launched)
+        and (not winner)
+        and (game.step_start_time is not None)
+        and (game.turn_ends_at is not None)
+    ):
+        # remaining time before end of loading screen
         starts_in_ms = max(0, int((game.step_start_time - now).total_seconds() * 1000))
         if starts_in_ms > 0:
-            #keeping time for the first player during the intro/loading
+            # keeping time for the first player during the intro/loading
             remaining_ms = game.turn_duration * 1000
         else:
             remaining_ms = max(0, int((game.turn_ends_at - now).total_seconds() * 1000))
-    
+
     return {
         "launched": game.launched,
         "current": current,
@@ -128,7 +136,7 @@ def play_color(code, user, color):
         now = timezone.now()
         if game.turn_ends_at and now >= game.turn_ends_at:
             return "Time is up!", None  # reject clicks after timer ended
-        
+
         wrong_color = False
         turn_changed = False
 
@@ -147,13 +155,13 @@ def play_color(code, user, color):
             game.turn_id += 1
             game.step_start_time = timezone.now()
             turn_changed = True
-            
+
         elif color == game.sequence[game.curr_step]:
             game.curr_step += 1
         else:
             wrong_color = True
             turn_changed = eliminate(game, players, game.curr_player)
-           
+
         game.save()
 
         return None, {
@@ -186,8 +194,12 @@ def leave_game(code, user):
 
 def get_turn_timer(code):
     game = Game.objects.filter(code=code, launched=True).first()
-    if (game is None) or (game.turn_ends_at is None) or (game.players.filter(eliminated=False).count() <= 1):
-        return None     # no game found or no alive players anymore
+    if (
+        (game is None)
+        or (game.turn_ends_at is None)
+        or (game.players.filter(eliminated=False).count() <= 1)
+    ):
+        return None  # no game found or no alive players anymore
     return game.turn_id, game.turn_ends_at  # absolute end time for Celery
 
 
@@ -195,7 +207,7 @@ def expire_turn(code, expected_turn_id):
     with transaction.atomic():
         game = Game.objects.select_for_update().filter(code=code).first()
         if (
-            game is None    # no game found
+            game is None  # no game found
             or not game.launched
             or game.winner_id is not None
             or game.turn_id != expected_turn_id
@@ -204,10 +216,10 @@ def expire_turn(code, expected_turn_id):
             or timezone.now() < game.turn_ends_at
         ):
             return None
-        
+
         players = list(game.players.order_by("order"))
         if sum(not player.eliminated for player in players) <= 1:
-            return None   
+            return None
 
         eliminated_name = players[game.curr_player].user.username
         eliminate(game, players, game.curr_player)

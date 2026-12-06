@@ -7,7 +7,10 @@ git clone https://github.com/Taha-130/Le-jeu-de-Simon.git && cd Le-jeu-de-Simon 
 ```
 
 ## Compte par défaut 
-admin / projetinfo1A
+
+Username: admin
+
+Password: projetinfo1A
 
 ## Roadmap 
 MVP :
@@ -24,10 +27,10 @@ MVP :
 - [x] leaderboard avec classement des meilleurs joueurs inscrits sur le site
 
 Lots supplémentaires :
-- [] système de notifications 
-- [] mode de jeu solo classique
-- [] mode spectateur de parties publiques
-- [] mode de jeu hardcore avec 16 couleurs
+- [ ] système de notifications 
+- [ ] mode de jeu solo classique
+- [ ] mode spectateur de parties publiques
+- [ ] mode de jeu hardcore avec 16 couleurs
 
 ## Modèle de données
 
