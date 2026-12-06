@@ -30,4 +30,9 @@ Lots supplémentaires :
 - [] mode de jeu hardcore avec 16 couleurs
 
 ## Modèle de données
-![graphe des modèles](docs/models.png)
+
+**Modèles spécialement dédiés à l'application Simon Online :**
+![Graphe de Lobby](docs/models_lobby.png)
+
+**Graphe complet avec tous les modèles Django présents :**
+![Graphe de tous les modèles](docs/all_models.png)
