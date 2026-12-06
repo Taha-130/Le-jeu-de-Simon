@@ -10,6 +10,13 @@ class SignupForm(forms.ModelForm):
         widgets = {
             "password": forms.PasswordInput(),
         }
+    def clean(self):
+        cleaned_data=super().clean()
+        password=cleaned_data.get("password")
+        verify_password=cleaned_data.get("verify_password")
+        if password and verify_password and password != verify_password:
+            self.add_error("verify_password", "Password does not match")
+        return cleaned_data
 
 
 class LoginForm(forms.Form):
