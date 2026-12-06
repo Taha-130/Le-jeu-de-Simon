@@ -1,5 +1,6 @@
 from django.db import models
 from django.conf import settings
+from datetime import timedelta
 
 class Game(models.Model):
     code = models.CharField(max_length=6, unique=True)
@@ -23,6 +24,13 @@ class Game(models.Model):
 
     def __str__(self):
         return f"Salon {self.code}"
+
+    @property
+    def turn_ends_at(self):
+        """None if no active timer"""
+        if not self.launched or self.step_start_time is None or self.winner_id is not None:
+            return None
+        return self.step_start_time + timedelta(seconds=self.turn_duration)
 
 class Player(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="participations")

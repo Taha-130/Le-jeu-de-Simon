@@ -1,34 +1,17 @@
-from django.http import HttpResponse
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import render, get_object_or_404, redirect
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
 from . import game_logic
 from .models import Game, Player
-import secrets, string 
 from django.contrib.auth import get_user_model
-from django.db.models import Max, Count, Prefetch
+from .utils import generate_unique_code, get_public_games
+from .tasks import schedule_turn_timer
 
 TURN_DURATIONS = [10, 15, 20, 25, 30, 45, 60]
 
-def index_lobby(request):
-    return render(request, "lobby/index.html", {"max_players": 4, "user": request.user})
-
 def index(request):
     return render(request, "home.html", {"user": request.user})
-
-def test_websocket(request):
-    return render(request, "lobby/test_websocket.html", {"user": request.user})
-
-@login_required
-def join_game(request):
-    if request.method == "POST":
-        code = request.POST.get("code", "").strip().upper()
-        if Game.objects.filter(code=code).exists():
-            return redirect("lobby:room", code=code)
-        else:
-            return render(request, "lobby/join_game.html", {"error": "This room does not exist.", "user": request.user})
-    return render(request, "lobby/join_game.html", {"user": request.user})
 
 @login_required
 def join(request, code):
@@ -91,31 +74,25 @@ def play_again(request, code):
 def leave(request, code):
     game = get_object_or_404(Game, code=code)
     if request.method == "POST":
-        game_logic.leave_game(code, request.user)
+        turn_changed = game_logic.leave_game(code, request.user)
+        if turn_changed:    # new player timer to start
+            timer = game_logic.get_turn_timer(code)
+            if timer:
+                turn_id, ends_at = timer
+                schedule_turn_timer(code, turn_id, ends_at)
 
         layer = get_channel_layer()
-        etat = game_logic.get_state(code)
-        players = [p["name"] for p in etat["players"]]
+        state = game_logic.get_state(code)
+        players = [p["name"] for p in state["players"]]
         async_to_sync(layer.group_send)("game_" + code, {
             "type": "players_update",
             "players": players,
         })
         async_to_sync(layer.group_send)("game_" + code, {
             "type": "state_update",
-            "state": etat,
+            "state": state,
         })
     return redirect("lobby:index")
-
-def get_public_games():
-    """Public games that are not started, not full, not empty."""
-    players = Player.objects.select_related("user").order_by("order")
-    return (
-        Game.objects.filter(is_public=True, launched=False)
-        .annotate(nb=Count("players"))
-        .filter(nb__gte=1, nb__lt=4)
-        .prefetch_related(Prefetch("players", queryset=players))
-        .order_by("-created_at")
-    )
 
 
 @login_required
@@ -190,10 +167,3 @@ def scores(request):
     rows.sort(key=lambda row: (row["best_sequence"], row["total_turns"]), reverse=True)
 
     return render(request, "lobby/scores.html", {"players": rows})
-
-def generate_unique_code():
-    while True:
-        code = ''.join(secrets.choice(string.ascii_uppercase + string.digits) for _ in range(6))
-        if not Game.objects.filter(code=code).exists():
-            return code
-    

@@ -339,3 +339,19 @@
     color: white;
     font-weight: 600;
 }
+
+
+/* TIMER */
+
+.timer-container {
+    max-width: 320px;
+}
+
+.timer-progress {
+    height: 10px;
+}
+
+.timer-bar {
+    width: 100%;
+    transition: width 0.1s linear;
+}
