@@ -17,6 +17,17 @@
 
   <p id="info" class="info text-center"></p>
   <p id="sequence-length" class="text-center"></p>
+
+  <div id="timer-container" class="mx-auto my-2 d-none">
+    <div class="d-flex justify-content-between gap-2 small fw-bold mb-1">
+      <span>Turn timer</span>
+      <span id="timer-text">--</span>
+    </div>
+    <div class="progress">
+      <div id="timer-bar" class="progress-bar bg-success" role="progressbar"></div>
+    </div>
+  </div>
+
   <p id="alert" class="alert text-center"></p>
 
   <div id="board" class="board inactive">
@@ -24,7 +35,7 @@
     <button class="simon blue" data-color="blue"></button>
     <button class="simon yellow" data-color="yellow"></button>
     <button class="simon green" data-color="green"></button>
-    <div class="center">SIMON</div>
+    <div class="center"></div>
   </div>
 
   <div class="text-center mt-3">
@@ -38,7 +49,7 @@
 
 <script>
   const code = "{{ game.code }}";
-  const moi = "{{ user.username }}";
+  const me = "{{ user.username }}";
 </script>
 <script src="{% static 'js/game.js' %}"></script>
 {% endblock %}
