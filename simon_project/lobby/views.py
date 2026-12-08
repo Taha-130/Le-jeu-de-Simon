@@ -172,32 +172,33 @@ def create_game(request):
 @login_required
 def scores(request):
     User = get_user_model()
+    rows = []
 
-    users_scores = User.objects.annotate(
-        games_played=Count(
-            "participations", filter=Q(participations__game__launched=True)
-        ),
-        best_sequence=Max(
-            "participations__longest_sequence",
-            filter=Q(participations__game__launched=True),
-        ),
-        total_turns=Sum(
-            "participations__successful_turns",
-            filter=Q(participations__game__launched=True),
-        ),
-        wins=Count("won_games", distinct=True),
-    ).filter(games_played__gt=0)
+    for user in User.objects.all():
+        # every game this user played that actually started
+        participations = Player.objects.filter(user=user, game__launched=True)
 
-    rows = [
-        {
-            "username": user.username,
-            "best_sequence": user.best_sequence or 0,
-            "total_turns": user.total_turns or 0,
-            "games_played": user.games_played,
-            "wins": user.wins,
-        }
-        for user in users_scores
-    ]
+        games_played = participations.count()
+        if games_played == 0:
+            continue  # never played: not in the table
+
+        best_sequence = 0
+        total_turns = 0
+        for participation in participations:
+            best_sequence = max(best_sequence, participation.longest_sequence)
+            total_turns = total_turns + participation.successful_turns
+
+        wins = Game.objects.filter(winner=user).count()
+
+        rows.append(
+            {
+                "username": user.username,
+                "best_sequence": best_sequence,
+                "total_turns": total_turns,
+                "games_played": games_played,
+                "wins": wins,
+            }
+        )
 
     # best sequence first, then most turns
     rows.sort(key=lambda row: (row["best_sequence"], row["total_turns"]), reverse=True)
