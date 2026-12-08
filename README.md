@@ -1,5 +1,7 @@
 # Simon Online
-Transformer le classique jeu du Simon en une compétition multijoueur en ligne fluide, portée par une application web temps réel qui s'appuyant sur Django Channels, Redis et Celery.
+Transformer le classique jeu du Simon en une compétition multijoueur en ligne fluide, portée par une application web temps réel s'appuyant sur Django Channels, Redis et Celery.
+
+Slides : [docs/Soutenance Simon Online](./docs/Soutenance_Simon_Online.pdf)
 
 ## Lancer le projet
 ```
